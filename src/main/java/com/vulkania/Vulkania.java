@@ -1,0 +1,96 @@
+package com.vulkania;
+
+import com.vulkania.engine.VulkanContext;
+import com.vulkania.engine.Window;
+import com.vulkania.renderer.VulkanRenderer;
+
+public class Vulkania {
+
+    private static final int WIDTH = 1280;
+    private static final int HEIGHT = 720;
+    private static final String TITLE = "Vulkania - Vulkan Minecraft Clone";
+
+    private Window window;
+    private VulkanContext vulkanContext;
+    private VulkanRenderer renderer;
+
+    private boolean running = false;
+    private int fps = 0;
+    private int frameCount = 0;
+    private long lastFpsTime = 0;
+
+    public void run() {
+        init();
+        loop();
+        cleanup();
+    }
+
+    private void init() {
+        window = new Window(TITLE, WIDTH, HEIGHT);
+        window.init();
+
+        vulkanContext = new VulkanContext();
+        vulkanContext.init(window);
+
+        renderer = new VulkanRenderer(vulkanContext);
+        renderer.init(window);
+
+        lastFpsTime = System.currentTimeMillis();
+    }
+
+    private void loop() {
+        running = true;
+
+        while (running) {
+            window.pollEvents();
+
+            if (window.shouldClose()) {
+                running = false;
+                break;
+            }
+
+            if (window.wasResized()) {
+                renderer.onResize(window.getWidth(), window.getHeight());
+            }
+
+            update();
+            render();
+
+            updateFps();
+        }
+
+        vkDeviceWaitIdle();
+    }
+
+    private void update() {
+    }
+
+    private void render() {
+        renderer.renderFrame();
+    }
+
+    private void updateFps() {
+        frameCount++;
+        long now = System.currentTimeMillis();
+        if (now - lastFpsTime >= 1000) {
+            fps = frameCount;
+            frameCount = 0;
+            lastFpsTime = now;
+            window.setTitle(TITLE + " - FPS: " + fps);
+        }
+    }
+
+    private void vkDeviceWaitIdle() {
+        org.lwjgl.vulkan.VK10.vkDeviceWaitIdle(vulkanContext.getDevice());
+    }
+
+    private void cleanup() {
+        renderer.cleanup();
+        vulkanContext.cleanup();
+        window.cleanup();
+    }
+
+    public static void main(String[] args) {
+        new Vulkania().run();
+    }
+}

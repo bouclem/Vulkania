@@ -1,0 +1,65 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'com.vulkania'
+version = '0.1.0'
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    lwjglVersion = project.lwjglVersion
+    jomlVersion = project.jomlVersion
+
+    def osName = System.getProperty('os.name').toLowerCase()
+    if (osName.contains('win')) {
+        natives = 'natives-windows'
+    } else if (osName.contains('linux')) {
+        natives = 'natives-linux'
+    } else if (osName.contains('mac')) {
+        natives = 'natives-macos'
+    } else {
+        natives = 'natives-windows'
+    }
+}
+
+dependencies {
+    implementation platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
+
+    implementation "org.lwjgl:lwjgl"
+    runtimeOnly "org.lwjgl:lwjgl::$natives"
+
+    implementation "org.lwjgl:lwjgl-glfw"
+    runtimeOnly "org.lwjgl:lwjgl-glfw::$natives"
+
+    implementation "org.lwjgl:lwjgl-shaderc"
+    runtimeOnly "org.lwjgl:lwjgl-shaderc::$natives"
+
+    implementation "org.lwjgl:lwjgl-stb"
+    runtimeOnly "org.lwjgl:lwjgl-stb::$natives"
+
+    implementation "org.lwjgl:lwjgl-jemalloc"
+    runtimeOnly "org.lwjgl:lwjgl-jemalloc::$natives"
+
+    implementation "org.lwjgl:lwjgl-vulkan"
+
+    implementation "org.joml:joml:$jomlVersion"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+application {
+    mainClass = 'com.vulkania.Vulkania'
+}
+
+jar {
+    manifest {
+        attributes 'Main-Class': 'com.vulkania.Vulkania'
+    }
+}
