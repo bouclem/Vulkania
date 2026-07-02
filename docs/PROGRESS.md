@@ -134,3 +134,52 @@ com.vulkania/
 2. Depth buffer (depth attachment + depth testing) for proper 3D occlusion
 3. Multiple cubes / grid of cubes (first step toward voxel chunks)
 4. Simple chunk system (16x16x16 block grids with face culling)
+
+---
+
+## Iteration 3: Depth Buffer + Index Buffer
+
+**Date:** 2026-07-02
+
+### Plan
+- Add depth buffer (depth image + view + attachment) for proper 3D occlusion
+- Add index buffer for more efficient cube rendering (24 vertices + 36 indices vs 36 duplicated vertices)
+- Enable depth testing in the graphics pipeline
+- This is essential before rendering multiple cubes/voxels
+
+### Research Findings
+- **Depth buffer format**: VK_FORMAT_D32_SFLOAT most commonly supported, fallback to D24_UNORM_S8_UINT
+- **Depth attachment in render pass**: 2nd attachment with loadOp=CLEAR, storeOp=DONT_CARE, finalLayout=DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+- **Depth clear value**: 1.0f (furthest depth in Vulkan's [0,1] range)
+- **Pipeline depth state**: depthTestEnable=true, depthWriteEnable=true, depthCompareOp=LESS
+- **Subpass dependency**: Must include EARLY_FRAGMENT_TESTS + LATE_FRAGMENT_TESTS stages for depth
+- **Index buffer**: Uses staging buffer pattern same as vertex buffer, bound with vkCmdBindIndexBuffer
+- **vkCmdDrawIndexed**: Replaces vkCmdDraw, uses index buffer for vertex lookup
+- **pDepthStencilAttachment**: Expects single VkAttachmentReference, not Buffer (use .get(0))
+
+### Files Created
+- `src/main/java/com/vulkania/engine/DepthBuffer.java` — Depth image, memory, view, format selection
+- `src/main/java/com/vulkania/engine/IndexBuffer.java` — Index buffer with staging buffer, cube indices
+
+### Files Modified
+- `src/main/java/com/vulkania/engine/Pipeline.java` — Depth attachment in render pass, depth stencil state in pipeline, depth image view in framebuffers
+- `src/main/java/com/vulkania/engine/VertexBuffer.java` — Cube vertices changed to 24 unique (4 per face) for index buffer use
+- `src/main/java/com/vulkania/renderer/VulkanRenderer.java` — Index buffer creation, depth clear value, vkCmdBindIndexBuffer + vkCmdDrawIndexed
+
+### Status
+- Build successful (gradle compileJava passes)
+- Depth buffer with proper depth testing enabled
+- Index buffer for efficient cube rendering
+- 24 vertices + 36 indices instead of 36 duplicated vertices
+
+### What Was Learned
+- `pDepthStencilAttachment` takes a single `VkAttachmentReference`, not a Buffer — use `.get(0)`
+- Depth clear value must be 1.0f (furthest) in Vulkan's [0,1] depth range
+- Subpass dependencies must include depth-related pipeline stages (EARLY/LATE_FRAGMENT_TESTS)
+- Index buffer pattern is identical to vertex buffer: staging → device-local copy
+
+### Next Iteration Should Tackle
+1. Multiple cubes / grid of cubes (instanced rendering or multiple draw calls)
+2. Simple chunk system (16x16x16 block grids)
+3. Face culling (only render visible block faces)
+4. Texture loading and mapping (STB image → Vulkan image)

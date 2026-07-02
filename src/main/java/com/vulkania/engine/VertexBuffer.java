@@ -215,53 +215,41 @@ public class VertexBuffer {
 
     public static float[] createCubeVertices() {
         return new float[] {
-            // Front face (red)
+            // Front face (red) - vertices 0-3
             -0.5f, -0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
              0.5f, -0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
              0.5f,  0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
-             0.5f,  0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
             -0.5f,  0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
-            -0.5f, -0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
 
-            // Back face (green)
+            // Back face (green) - vertices 4-7
              0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 0.0f,
             -0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 0.0f,
             -0.5f,  0.5f, -0.5f,  0.0f, 1.0f, 0.0f,
-            -0.5f,  0.5f, -0.5f,  0.0f, 1.0f, 0.0f,
              0.5f,  0.5f, -0.5f,  0.0f, 1.0f, 0.0f,
-             0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 0.0f,
 
-            // Left face (blue)
+            // Left face (blue) - vertices 8-11
             -0.5f, -0.5f, -0.5f,  0.0f, 0.0f, 1.0f,
             -0.5f, -0.5f,  0.5f,  0.0f, 0.0f, 1.0f,
             -0.5f,  0.5f,  0.5f,  0.0f, 0.0f, 1.0f,
-            -0.5f,  0.5f,  0.5f,  0.0f, 0.0f, 1.0f,
             -0.5f,  0.5f, -0.5f,  0.0f, 0.0f, 1.0f,
-            -0.5f, -0.5f, -0.5f,  0.0f, 0.0f, 1.0f,
 
-            // Right face (yellow)
+            // Right face (yellow) - vertices 12-15
              0.5f, -0.5f,  0.5f,  1.0f, 1.0f, 0.0f,
              0.5f, -0.5f, -0.5f,  1.0f, 1.0f, 0.0f,
              0.5f,  0.5f, -0.5f,  1.0f, 1.0f, 0.0f,
-             0.5f,  0.5f, -0.5f,  1.0f, 1.0f, 0.0f,
              0.5f,  0.5f,  0.5f,  1.0f, 1.0f, 0.0f,
-             0.5f, -0.5f,  0.5f,  1.0f, 1.0f, 0.0f,
 
-            // Top face (magenta)
+            // Top face (magenta) - vertices 16-19
             -0.5f,  0.5f,  0.5f,  1.0f, 0.0f, 1.0f,
              0.5f,  0.5f,  0.5f,  1.0f, 0.0f, 1.0f,
              0.5f,  0.5f, -0.5f,  1.0f, 0.0f, 1.0f,
-             0.5f,  0.5f, -0.5f,  1.0f, 0.0f, 1.0f,
             -0.5f,  0.5f, -0.5f,  1.0f, 0.0f, 1.0f,
-            -0.5f,  0.5f,  0.5f,  1.0f, 0.0f, 1.0f,
 
-            // Bottom face (cyan)
+            // Bottom face (cyan) - vertices 20-23
             -0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 1.0f,
              0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 1.0f,
              0.5f, -0.5f,  0.5f,  0.0f, 1.0f, 1.0f,
-             0.5f, -0.5f,  0.5f,  0.0f, 1.0f, 1.0f,
             -0.5f, -0.5f,  0.5f,  0.0f, 1.0f, 1.0f,
-            -0.5f, -0.5f, -0.5f,  0.0f, 1.0f, 1.0f,
         };
     }
 }

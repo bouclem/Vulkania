@@ -17,6 +17,7 @@ public class Pipeline {
     private long graphicsPipeline;
     private long[] framebuffers;
     private long descriptorSetLayout;
+    private DepthBuffer depthBuffer;
 
     public Pipeline(VulkanContext ctx) {
         this.ctx = ctx;
@@ -24,6 +25,8 @@ public class Pipeline {
 
     public void create(Swapchain swapchain, long descriptorSetLayout) {
         this.descriptorSetLayout = descriptorSetLayout;
+        depthBuffer = new DepthBuffer(ctx);
+        depthBuffer.create(swapchain.getWidth(), swapchain.getHeight());
         createRenderPass(swapchain.getImageFormat());
         createGraphicsPipeline(swapchain.getWidth(), swapchain.getHeight());
         createFramebuffers(swapchain);
@@ -31,7 +34,7 @@ public class Pipeline {
 
     private void createRenderPass(int imageFormat) {
         try (MemoryStack stack = stackPush()) {
-            VkAttachmentDescription.Buffer attachments = VkAttachmentDescription.calloc(1, stack);
+            VkAttachmentDescription.Buffer attachments = VkAttachmentDescription.calloc(2, stack);
             attachments.get(0)
                     .format(imageFormat)
                     .samples(VK_SAMPLE_COUNT_1_BIT)
@@ -41,25 +44,40 @@ public class Pipeline {
                     .stencilStoreOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
                     .initialLayout(VK_IMAGE_LAYOUT_UNDEFINED)
                     .finalLayout(VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+            attachments.get(1)
+                    .format(depthBuffer.getDepthFormat())
+                    .samples(VK_SAMPLE_COUNT_1_BIT)
+                    .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
+                    .storeOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
+                    .stencilLoadOp(VK_ATTACHMENT_LOAD_OP_DONT_CARE)
+                    .stencilStoreOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
+                    .initialLayout(VK_IMAGE_LAYOUT_UNDEFINED)
+                    .finalLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
 
             VkAttachmentReference.Buffer colorAttachmentRef = VkAttachmentReference.calloc(1, stack);
             colorAttachmentRef.get(0)
                     .attachment(0)
                     .layout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
+            VkAttachmentReference.Buffer depthAttachmentRef = VkAttachmentReference.calloc(1, stack);
+            depthAttachmentRef.get(0)
+                    .attachment(1)
+                    .layout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+
             VkSubpassDescription.Buffer subpasses = VkSubpassDescription.calloc(1, stack)
                     .pipelineBindPoint(VK_PIPELINE_BIND_POINT_GRAPHICS)
                     .colorAttachmentCount(1)
-                    .pColorAttachments(colorAttachmentRef);
+                    .pColorAttachments(colorAttachmentRef)
+                    .pDepthStencilAttachment(depthAttachmentRef.get(0));
 
             VkSubpassDependency.Buffer dependencies = VkSubpassDependency.calloc(1, stack);
             dependencies.get(0)
                     .srcSubpass(VK_SUBPASS_EXTERNAL)
                     .dstSubpass(0)
-                    .srcStageMask(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT)
-                    .srcAccessMask(0)
-                    .dstStageMask(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT)
-                    .dstAccessMask(VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+                    .srcStageMask(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT)
+                    .srcAccessMask(VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT)
+                    .dstStageMask(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT)
+                    .dstAccessMask(VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
 
             VkRenderPassCreateInfo renderPassInfo = VkRenderPassCreateInfo.calloc(stack)
                     .sType$Default()
@@ -193,6 +211,15 @@ public class Pipeline {
                             .logicOpEnable(false)
                             .pAttachments(colorBlendAttachment);
 
+            VkPipelineDepthStencilStateCreateInfo depthStencil =
+                    VkPipelineDepthStencilStateCreateInfo.calloc(stack)
+                            .sType$Default()
+                            .depthTestEnable(true)
+                            .depthWriteEnable(true)
+                            .depthCompareOp(VK_COMPARE_OP_LESS)
+                            .depthBoundsTestEnable(false)
+                            .stencilTestEnable(false);
+
             VkPipelineLayoutCreateInfo pipelineLayoutInfo =
                     VkPipelineLayoutCreateInfo.calloc(stack)
                             .sType$Default()
@@ -216,6 +243,7 @@ public class Pipeline {
                             .pRasterizationState(rasterizer)
                             .pMultisampleState(multisampling)
                             .pColorBlendState(colorBlending)
+                            .pDepthStencilState(depthStencil)
                             .layout(pipelineLayout)
                             .renderPass(renderPass)
                             .subpass(0);
@@ -240,7 +268,7 @@ public class Pipeline {
 
         try (MemoryStack stack = stackPush()) {
             for (int i = 0; i < imageViews.length; i++) {
-                LongBuffer pAttachments = stack.longs(imageViews[i]);
+                LongBuffer pAttachments = stack.longs(imageViews[i], depthBuffer.getDepthImageView());
 
                 VkFramebufferCreateInfo framebufferInfo = VkFramebufferCreateInfo.calloc(stack)
                         .sType$Default()
@@ -266,6 +294,9 @@ public class Pipeline {
     public long[] getFramebuffers() { return framebuffers; }
 
     public void cleanup() {
+        if (depthBuffer != null) {
+            depthBuffer.cleanup();
+        }
         for (long fb : framebuffers) {
             if (fb != 0) {
                 vkDestroyFramebuffer(ctx.getDevice(), fb, null);

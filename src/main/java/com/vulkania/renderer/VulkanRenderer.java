@@ -22,6 +22,7 @@ public class VulkanRenderer {
     private boolean framebufferResized;
 
     private VertexBuffer vertexBuffer;
+    private IndexBuffer indexBuffer;
     private UniformBuffer[] uniformBuffers;
     private DescriptorSetManager descriptorSetManager;
 
@@ -39,6 +40,9 @@ public class VulkanRenderer {
 
         vertexBuffer = new VertexBuffer(ctx);
         vertexBuffer.create(VertexBuffer.createCubeVertices());
+
+        indexBuffer = new IndexBuffer(ctx);
+        indexBuffer.create(IndexBuffer.createCubeIndices());
 
         uniformBuffers = new UniformBuffer[FrameData.getMaxFramesInFlight()];
         for (int i = 0; i < FrameData.getMaxFramesInFlight(); i++) {
@@ -148,9 +152,11 @@ public class VulkanRenderer {
                             .offset(o -> o.x(0).y(0))
                             .extent(swapchain.getExtent()));
 
-            VkClearValue.Buffer clearValues = VkClearValue.calloc(1, stack);
+            VkClearValue.Buffer clearValues = VkClearValue.calloc(2, stack);
             clearValues.get(0)
                     .color(it -> it.float32(0, 0.1f).float32(1, 0.1f).float32(2, 0.15f).float32(3, 1.0f));
+            clearValues.get(1)
+                    .depthStencil(it -> it.depth(1.0f).stencil(0));
 
             renderPassInfo.pClearValues(clearValues);
 
@@ -162,12 +168,14 @@ public class VulkanRenderer {
             LongBuffer offsets = stack.longs(0);
             vkCmdBindVertexBuffers(commandBuffer, 0, vertexBuffers, offsets);
 
+            vkCmdBindIndexBuffer(commandBuffer, indexBuffer.getBuffer(), 0, VK_INDEX_TYPE_UINT32);
+
             int currentFrame = frameData.getCurrentFrame();
             LongBuffer pDescriptorSets = stack.longs(descriptorSetManager.getDescriptorSets()[currentFrame]);
             vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                     pipeline.getPipelineLayout(), 0, pDescriptorSets, null);
 
-            vkCmdDraw(commandBuffer, vertexBuffer.getVertexCount(), 1, 0, 0);
+            vkCmdDrawIndexed(commandBuffer, indexBuffer.getIndexCount(), 1, 0, 0, 0);
 
             vkCmdEndRenderPass(commandBuffer);
 
@@ -198,6 +206,7 @@ public class VulkanRenderer {
         for (UniformBuffer ubo : uniformBuffers) {
             ubo.cleanup();
         }
+        indexBuffer.cleanup();
         vertexBuffer.cleanup();
         swapchain.cleanup();
     }
