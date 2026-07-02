@@ -50,10 +50,87 @@ com.vulkania/
 
 ### Status
 - All source files created
-- Awaiting build verification
+- Build successful (gradle compileJava passes)
+- Git committed: d40cc4b
 
 ### Next Iteration Should Tackle
 1. Camera system (first-person, WASD movement, mouse look)
 2. Vertex buffers + uniform buffers (MVP matrices)
 3. 3D cube rendering (first step toward voxel blocks)
 4. Simple chunk system (16x16x16 block grids)
+
+---
+
+## Iteration 2: 3D Camera + Uniform Buffers + Cube Rendering
+
+**Date:** 2026-07-02
+
+### Plan
+- Add first-person camera with WASD movement and mouse look
+- Implement uniform buffers for MVP (model-view-projection) matrices
+- Implement vertex buffers for 3D geometry
+- Set up descriptor sets (layout, pool, sets) to bind UBOs to shaders
+- Render a 3D colored cube instead of a 2D triangle
+- This unlocks all future 3D rendering: voxel chunks, terrain, etc.
+
+### Research Findings
+- **Vulkan Tutorial (Java)**: Descriptor set layout + UBO pattern using JOML Matrix4f
+  - UBO struct: 3x mat4 (model, view, proj) = 192 bytes = 48 floats
+  - Persistent mapping: map once at creation, write every frame
+  - One UBO per frame in flight (2 buffers for 2 frames)
+- **JOML perspective()**: Last param `zZeroToOne=true` for Vulkan's [0,1] depth range
+- **GLFW mouse look**: `glfwSetInputMode(GLFW_CURSOR_DISABLED)` + `glfwSetCursorPosCallback`
+- **Vertex format**: position (vec3) + color (vec3) = 6 floats = 24 bytes per vertex
+- **Staging buffer pattern**: Create host-visible staging buffer → copy to device-local buffer
+- **Cube geometry**: 36 vertices (6 faces × 2 triangles × 3 vertices), each face a different color
+
+### Files Created
+- `src/main/java/com/vulkania/engine/Camera.java` — First-person camera (WASD + mouse, JOML matrices)
+- `src/main/java/com/vulkania/engine/UniformBuffer.java` — UBO creation, persistent mapping, MVP update
+- `src/main/java/com/vulkania/engine/VertexBuffer.java` — Vertex buffer with staging buffer copy, cube vertex data
+- `src/main/java/com/vulkania/engine/DescriptorSetManager.java` — Descriptor set layout, pool, sets for UBO
+
+### Files Modified
+- `src/main/resources/shaders/triangle.vert` — Added UBO (MVP matrices) + vertex input (position + color)
+- `src/main/java/com/vulkania/engine/Pipeline.java` — Added vertex input binding/attribute descriptions, descriptor set layout
+- `src/main/java/com/vulkania/engine/Window.java` — Added mouse cursor callback, cursor disabling, mouse state tracking
+- `src/main/java/com/vulkania/renderer/VulkanRenderer.java` — Added camera, UBO, vertex buffer, descriptor set management; binds them during rendering
+- `src/main/java/com/vulkania/Vulkania.java` — Added camera input handling, delta time calculation
+
+### Architecture (Updated)
+```
+com.vulkania/
+├── Vulkania.java          # Main entry point, game loop, camera input, delta time
+├── engine/
+│   ├── Window.java        # GLFW window + mouse callback + cursor disabling
+│   ├── Camera.java        # First-person camera (WASD + mouse look, JOML)
+│   ├── VulkanContext.java # Vulkan instance, device, queues
+│   ├── Swapchain.java     # Swap chain + image views
+│   ├── Pipeline.java      # Render pass + graphics pipeline + vertex input + descriptor layout
+│   ├── FrameData.java     # Per-frame sync + command buffers
+│   ├── VertexBuffer.java  # Vertex buffer creation with staging buffer, cube data
+│   ├── UniformBuffer.java # UBO with persistent mapping for MVP matrices
+│   ├── DescriptorSetManager.java # Descriptor set layout, pool, sets
+│   └── ShaderUtils.java   # GLSL→SPIR-V compilation
+└── renderer/
+    └── VulkanRenderer.java # Frame orchestrator with camera + UBO + vertex buffer
+```
+
+### Status
+- Build successful (gradle compileJava passes)
+- Camera, UBO, vertex buffer, descriptor sets all wired up
+- 3D cube with per-face colors rendered through MVP pipeline
+- First-person camera with WASD + mouse look controls
+
+### What Was Learned
+- LWJGL 3.4.0 PointerBuffer is in `org.lwjgl`, not `org.lwjgl.system`
+- Vulkan struct Buffer chaining: keep Buffer reference, use `.get(0)` for element config
+- Single-struct Vulkan create info objects use `VkSubmitInfo.calloc(stack)` not `.Buffer.calloc`
+- JOML `perspective()` with `zZeroToOne=true` is required for Vulkan depth range
+- Staging buffer pattern is essential for device-local vertex buffers
+
+### Next Iteration Should Tackle
+1. Index buffers for more efficient cube rendering (8 vertices + 36 indices instead of 36 vertices)
+2. Depth buffer (depth attachment + depth testing) for proper 3D occlusion
+3. Multiple cubes / grid of cubes (first step toward voxel chunks)
+4. Simple chunk system (16x16x16 block grids with face culling)

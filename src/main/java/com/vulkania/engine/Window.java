@@ -1,5 +1,6 @@
 package com.vulkania.engine;
 
+import org.lwjgl.glfw.GLFWCursorPosCallback;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.glfw.GLFWWindowSizeCallback;
@@ -18,6 +19,11 @@ public class Window {
 
     private GLFWErrorCallback errorCallback;
     private GLFWWindowSizeCallback sizeCallback;
+    private GLFWCursorPosCallback cursorPosCallback;
+
+    private double mouseX;
+    private double mouseY;
+    private boolean mouseMoved;
 
     public Window(String title, int width, int height) {
         this.title = title;
@@ -63,6 +69,17 @@ public class Window {
         }
 
         glfwShowWindow(windowHandle);
+
+        glfwSetInputMode(windowHandle, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
+        glfwSetCursorPosCallback(windowHandle, cursorPosCallback = new GLFWCursorPosCallback() {
+            @Override
+            public void invoke(long window, double xpos, double ypos) {
+                mouseX = xpos;
+                mouseY = ypos;
+                mouseMoved = true;
+            }
+        });
     }
 
     public void pollEvents() {
@@ -105,7 +122,19 @@ public class Window {
         return glfwGetKey(windowHandle, key) == GLFW_PRESS;
     }
 
+    public double getMouseX() { return mouseX; }
+    public double getMouseY() { return mouseY; }
+
+    public boolean wasMouseMoved() {
+        boolean result = mouseMoved;
+        mouseMoved = false;
+        return result;
+    }
+
     public void cleanup() {
+        if (cursorPosCallback != null) {
+            cursorPosCallback.free();
+        }
         if (sizeCallback != null) {
             sizeCallback.free();
         }

@@ -16,12 +16,14 @@ public class Pipeline {
     private long pipelineLayout;
     private long graphicsPipeline;
     private long[] framebuffers;
+    private long descriptorSetLayout;
 
     public Pipeline(VulkanContext ctx) {
         this.ctx = ctx;
     }
 
-    public void create(Swapchain swapchain) {
+    public void create(Swapchain swapchain, long descriptorSetLayout) {
+        this.descriptorSetLayout = descriptorSetLayout;
         createRenderPass(swapchain.getImageFormat());
         createGraphicsPipeline(swapchain.getWidth(), swapchain.getHeight());
         createFramebuffers(swapchain);
@@ -109,9 +111,30 @@ public class Pipeline {
                     .module(fragModule)
                     .pName(stack.UTF8("main"));
 
+            VkVertexInputBindingDescription.Buffer bindingDescription =
+                    VkVertexInputBindingDescription.calloc(1, stack)
+                            .binding(0)
+                            .stride(VertexBuffer.VERTEX_SIZE_BYTES)
+                            .inputRate(VK_VERTEX_INPUT_RATE_VERTEX);
+
+            VkVertexInputAttributeDescription.Buffer attributeDescriptions =
+                    VkVertexInputAttributeDescription.calloc(2, stack);
+            attributeDescriptions.get(0)
+                    .binding(0)
+                    .location(0)
+                    .format(VK_FORMAT_R32G32B32_SFLOAT)
+                    .offset(0);
+            attributeDescriptions.get(1)
+                    .binding(0)
+                    .location(1)
+                    .format(VK_FORMAT_R32G32B32_SFLOAT)
+                    .offset(3 * Float.BYTES);
+
             VkPipelineVertexInputStateCreateInfo vertexInputInfo =
                     VkPipelineVertexInputStateCreateInfo.calloc(stack)
-                            .sType$Default();
+                            .sType$Default()
+                            .pVertexBindingDescriptions(bindingDescription)
+                            .pVertexAttributeDescriptions(attributeDescriptions);
 
             VkPipelineInputAssemblyStateCreateInfo inputAssembly =
                     VkPipelineInputAssemblyStateCreateInfo.calloc(stack)
@@ -172,7 +195,8 @@ public class Pipeline {
 
             VkPipelineLayoutCreateInfo pipelineLayoutInfo =
                     VkPipelineLayoutCreateInfo.calloc(stack)
-                            .sType$Default();
+                            .sType$Default()
+                            .pSetLayouts(stack.longs(descriptorSetLayout));
 
             LongBuffer pPipelineLayout = stack.longs(0);
             int err = vkCreatePipelineLayout(ctx.getDevice(), pipelineLayoutInfo, null, pPipelineLayout);
@@ -260,6 +284,6 @@ public class Pipeline {
 
     public void recreate(Swapchain swapchain) {
         cleanup();
-        create(swapchain);
+        create(swapchain, descriptorSetLayout);
     }
 }

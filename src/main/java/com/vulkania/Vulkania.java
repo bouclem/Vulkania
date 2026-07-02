@@ -1,5 +1,6 @@
 package com.vulkania;
 
+import com.vulkania.engine.Camera;
 import com.vulkania.engine.VulkanContext;
 import com.vulkania.engine.Window;
 import com.vulkania.renderer.VulkanRenderer;
@@ -13,11 +14,13 @@ public class Vulkania {
     private Window window;
     private VulkanContext vulkanContext;
     private VulkanRenderer renderer;
+    private Camera camera;
 
     private boolean running = false;
     private int fps = 0;
     private int frameCount = 0;
     private long lastFpsTime = 0;
+    private long lastFrameTime = 0;
 
     public void run() {
         init();
@@ -34,8 +37,10 @@ public class Vulkania {
 
         renderer = new VulkanRenderer(vulkanContext);
         renderer.init(window);
+        camera = renderer.getCamera();
 
         lastFpsTime = System.currentTimeMillis();
+        lastFrameTime = System.nanoTime();
     }
 
     private void loop() {
@@ -53,7 +58,11 @@ public class Vulkania {
                 renderer.onResize(window.getWidth(), window.getHeight());
             }
 
-            update();
+            long now = System.nanoTime();
+            float dt = (now - lastFrameTime) / 1_000_000_000.0f;
+            lastFrameTime = now;
+
+            update(dt);
             render();
 
             updateFps();
@@ -62,7 +71,11 @@ public class Vulkania {
         vkDeviceWaitIdle();
     }
 
-    private void update() {
+    private void update(float dt) {
+        if (window.wasMouseMoved()) {
+            camera.processMouse(window.getMouseX(), window.getMouseY());
+        }
+        camera.processKeyboard(window, dt);
     }
 
     private void render() {

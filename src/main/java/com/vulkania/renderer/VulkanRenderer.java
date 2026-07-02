@@ -1,6 +1,7 @@
 package com.vulkania.renderer;
 
 import com.vulkania.engine.*;
+import org.joml.Matrix4f;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.*;
@@ -20,23 +21,56 @@ public class VulkanRenderer {
     private FrameData frameData;
     private boolean framebufferResized;
 
+    private VertexBuffer vertexBuffer;
+    private UniformBuffer[] uniformBuffers;
+    private DescriptorSetManager descriptorSetManager;
+
+    private Camera camera;
+
     public VulkanRenderer(VulkanContext ctx) {
         this.ctx = ctx;
     }
 
     public void init(Window window) {
+        camera = new Camera((float) window.getWidth() / window.getHeight());
+
         swapchain = new Swapchain(ctx);
         swapchain.create(window.getWidth(), window.getHeight());
 
+        vertexBuffer = new VertexBuffer(ctx);
+        vertexBuffer.create(VertexBuffer.createCubeVertices());
+
+        uniformBuffers = new UniformBuffer[FrameData.getMaxFramesInFlight()];
+        for (int i = 0; i < FrameData.getMaxFramesInFlight(); i++) {
+            uniformBuffers[i] = new UniformBuffer(ctx, DescriptorSetManager.UBO_SIZE);
+        }
+
+        descriptorSetManager = new DescriptorSetManager(ctx);
+        descriptorSetManager.init(uniformBuffers);
+
         pipeline = new Pipeline(ctx);
-        pipeline.create(swapchain);
+        pipeline.create(swapchain, descriptorSetManager.getDescriptorSetLayout());
 
         frameData = new FrameData(ctx);
         frameData.init();
     }
 
+    public Camera getCamera() {
+        return camera;
+    }
+
     public void markFramebufferResized() {
         framebufferResized = true;
+    }
+
+    public void updateUniformBuffer() {
+        int currentFrame = frameData.getCurrentFrame();
+
+        Matrix4f model = new Matrix4f().identity();
+        Matrix4f view = camera.getViewMatrix();
+        Matrix4f proj = camera.getProjectionMatrix();
+
+        uniformBuffers[currentFrame].update(new UniformBuffer.Matrix4fPair(model, view, proj));
     }
 
     public void renderFrame() {
@@ -57,6 +91,8 @@ public class VulkanRenderer {
             int imageIndex = pImageIndex.get(0);
 
             vkResetFences(ctx.getDevice(), frameData.getInFlightFence());
+
+            updateUniformBuffer();
 
             VkCommandBuffer commandBuffer = frameData.getCommandBuffer();
             vkResetCommandBuffer(commandBuffer, 0);
@@ -122,7 +158,16 @@ public class VulkanRenderer {
 
             vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.getGraphicsPipeline());
 
-            vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+            LongBuffer vertexBuffers = stack.longs(vertexBuffer.getBuffer());
+            LongBuffer offsets = stack.longs(0);
+            vkCmdBindVertexBuffers(commandBuffer, 0, vertexBuffers, offsets);
+
+            int currentFrame = frameData.getCurrentFrame();
+            LongBuffer pDescriptorSets = stack.longs(descriptorSetManager.getDescriptorSets()[currentFrame]);
+            vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    pipeline.getPipelineLayout(), 0, pDescriptorSets, null);
+
+            vkCmdDraw(commandBuffer, vertexBuffer.getVertexCount(), 1, 0, 0);
 
             vkCmdEndRenderPass(commandBuffer);
 
@@ -137,16 +182,23 @@ public class VulkanRenderer {
         vkDeviceWaitIdle(ctx.getDevice());
         swapchain.recreate(swapchain.getWidth(), swapchain.getHeight());
         pipeline.recreate(swapchain);
+        camera.updateAspectRatio((float) swapchain.getWidth() / swapchain.getHeight());
     }
 
     public void onResize(int width, int height) {
         framebufferResized = true;
+        camera.updateAspectRatio((float) width / height);
     }
 
     public void cleanup() {
         vkDeviceWaitIdle(ctx.getDevice());
         frameData.cleanup();
         pipeline.cleanup();
+        descriptorSetManager.cleanup();
+        for (UniformBuffer ubo : uniformBuffers) {
+            ubo.cleanup();
+        }
+        vertexBuffer.cleanup();
         swapchain.cleanup();
     }
 }
